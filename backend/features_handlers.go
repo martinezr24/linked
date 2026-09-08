@@ -1101,6 +1101,14 @@ func handleTriviaRounds(w http.ResponseWriter, r *http.Request) {
 	}
 	json.NewEncoder(w).Encode(loadTriviaGame(gameID, user.ID))
 	broadcastServerEvent(*user.RelationshipID, "SYNC_GAMES", map[string]any{})
+
+	var partnerID string
+	_ = db.QueryRow(
+		`SELECT id::text FROM users WHERE relationship_id = $1 AND id != $2 LIMIT 1`,
+		*user.RelationshipID, user.ID,
+	).Scan(&partnerID)
+	notifyTriviaTurn(*user.RelationshipID, gameID, user.ID, partnerID,
+		"%s asked you a new question.")
 }
 
 func handleTriviaAnswer(w http.ResponseWriter, r *http.Request) {
@@ -1166,6 +1174,9 @@ func handleTriviaAnswer(w http.ResponseWriter, r *http.Request) {
 		"correctIndex": correct,
 	})
 	broadcastServerEvent(*user.RelationshipID, "SYNC_GAMES", map[string]any{})
+
+	notifyTriviaTurn(*user.RelationshipID, gameID, user.ID, authorID,
+		"%s answered your question. Your turn to ask.")
 }
 
 type Drawing struct {

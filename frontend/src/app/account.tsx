@@ -18,7 +18,8 @@ import { ArtifactCard } from "@/components/ui/ArtifactCard";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { ChevronLeftIcon } from "@/components/ui/icons";
 import { ProfileSettingsCard } from "@/components/profile/ProfileSettingsCard";
-import { WidgetPreviewCard } from "@/components/WidgetPreviewCard";
+import { SettingsGroup, SettingsRow } from "@/components/ui/SettingsRow";
+import { WidgetShowcase } from "@/components/widgets/WidgetShowcase";
 import { ScreenBackground } from "@/components/ui/ScreenBackground";
 import { queryKeys } from "@/api/queryKeys";
 import { useRelationship } from "@/context/RelationshipContext";
@@ -26,7 +27,6 @@ import { syncMyPresence } from "@/utils/presenceSync";
 import { getWeatherCity, setWeatherCity } from "@/utils/weatherCity";
 import { apiFetch } from "@/utils/api";
 import { AppTextInput } from "@/components/AppTextInput";
-import { getDeviceTimezoneLabel } from "@/utils/dates";
 import { getPrivacyUrl, getSupportUrl } from "@/constants/legal";
 import { showMutationError } from "@/utils/errors";
 import { useTheme } from "@/theme/useTheme";
@@ -79,7 +79,6 @@ export default function SettingsDetailScreen() {
   const queryClient = useQueryClient();
   const [myCity, setMyCity] = useState("");
   const [savingPresence, setSavingPresence] = useState(false);
-  const tzLabel = getDeviceTimezoneLabel();
   const appVersion = Constants.expoConfig?.version ?? "1.0.0";
   const buildNumber =
     Constants.expoConfig?.ios?.buildNumber ??
@@ -211,67 +210,36 @@ export default function SettingsDetailScreen() {
             />
           </ArtifactCard>
 
-          <ArtifactCard category="Daily rhythm" title="Photo streak">
-            <AppText variant="body" color="secondary">
-              Both partners must send a daily photo to grow your streak. Resets
-              at midnight in your device timezone ({tzLabel}).
-            </AppText>
-          </ArtifactCard>
+          <WidgetShowcase />
 
-          <View style={styles.widgetWrap}>
-            <WidgetPreviewCard />
-          </View>
-
-          <ArtifactCard category="Daily rhythm" title="Check-ins">
-            <AppText variant="body" color="secondary">
-              Optional connection prompts live in Us. They do not affect your
-              photo streak.
-            </AppText>
-          </ArtifactCard>
-
-          <ArtifactCard category="Account" title="Partner">
-            <AppText variant="body" color="secondary" style={styles.hint}>
-              Unlinking removes all shared history for both partners.
-            </AppText>
-            <PrimaryButton label="Unlink partner" onPress={handleUnlink} />
-          </ArtifactCard>
-
-          <ArtifactCard category="Account" title="Delete account">
-            <AppText variant="body" color="secondary" style={styles.hint}>
-              Permanently delete your account and all of your data. If you&apos;re
-              paired, your partner is unlinked too. This cannot be undone.
-            </AppText>
-            <PrimaryButton
-              label="Delete my account"
-              variant="ghost"
+          <SettingsGroup title="Account">
+            <SettingsRow
+              label="Unlink partner"
+              sublabel="Removes all shared history for both of you"
+              destructive
+              onPress={handleUnlink}
+            />
+            <SettingsRow
+              label="Delete account"
+              sublabel="Erases your data and unlinks your partner"
+              destructive
               onPress={handleDeleteAccount}
             />
-          </ArtifactCard>
+          </SettingsGroup>
 
-          <ArtifactCard category="Legal" title="Policies & support">
-            <Pressable
+          <SettingsGroup title="About">
+            <SettingsRow
+              label="Privacy Policy"
+              sublabel="How we handle your data"
               onPress={() => void openUrl(getPrivacyUrl())}
-              style={[styles.linkRow, styles.linkRowFirst]}
-            >
-              <AppText variant="bodySemibold">Privacy Policy</AppText>
-              <AppText variant="caption" color="muted">
-                How we handle your data
-              </AppText>
-            </Pressable>
-            <Pressable
+            />
+            <SettingsRow
+              label="Support"
+              sublabel="Help, contact, and FAQs"
               onPress={() => void openUrl(getSupportUrl())}
-              style={[styles.linkRow, styles.linkRowLast]}
-            >
-              <AppText variant="bodySemibold">Support</AppText>
-              <AppText variant="caption" color="muted">
-                Help, contact, and FAQs
-              </AppText>
-            </Pressable>
-          </ArtifactCard>
-
-          <AppText variant="caption" color="muted" style={styles.version}>
-            Orbit v{appVersion} ({buildNumber})
-          </AppText>
+            />
+            <SettingsRow label="Version" value={`${appVersion} (${buildNumber})`} />
+          </SettingsGroup>
         </ScrollView>
       </SafeAreaView>
     </ScreenBackground>
@@ -289,9 +257,7 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   back: { width: 40 },
-  backChevron: { fontSize: 34, lineHeight: 34, color: "#F5F0F1" },
   scroll: { padding: 20, paddingBottom: 100 },
-  widgetWrap: { marginHorizontal: -20, marginBottom: 8 },
   hint: { marginBottom: 12, lineHeight: 22 },
   fieldLabel: { marginBottom: 6, marginTop: 8 },
   input: {
@@ -300,18 +266,5 @@ const styles = StyleSheet.create({
     padding: 12,
     marginBottom: 8,
     fontSize: 16,
-  },
-  linkRow: {
-    paddingVertical: 12,
-  },
-  linkRowFirst: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "rgba(255,255,255,0.08)",
-    marginBottom: 4,
-  },
-  version: {
-    textAlign: "center",
-    marginTop: 8,
-    marginBottom: 24,
   },
 });

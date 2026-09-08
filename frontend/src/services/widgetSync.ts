@@ -36,7 +36,7 @@ async function writeWidgetData(json: string) {
     localStorage.setItem(WIDGET_DATA_KEY, json);
     return;
   }
-  // SecureStore copy powers the in-app WidgetPreviewCard.
+  // SecureStore copy powers the in-app WidgetShowcase.
   await SecureStore.setItemAsync(WIDGET_DATA_KEY, json);
   // App Group copy is what the native iOS widget reads (reload happens after images).
   if (Platform.OS === "ios") {

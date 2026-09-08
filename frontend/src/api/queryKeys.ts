@@ -16,6 +16,7 @@ export const queryKeys = {
   triviaGame: ["triviaGame"] as const,
   gridGame: (gameType: string) => ["gridGame", gameType] as const,
   gridStats: (gameType: string) => ["gridStats", gameType] as const,
+  gameNotifications: ["gameNotifications"] as const,
   list: (listType: string, eventId?: string) =>
     ["list", listType, eventId ?? ""] as const,
   googleStatus: ["googleStatus"] as const,

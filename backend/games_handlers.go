@@ -13,7 +13,7 @@ var gameManager *games.Manager
 func initGameManager() {
 	gameManager = games.NewManager(db, func(relationshipID, action string, payload map[string]any) {
 		broadcastServerEvent(relationshipID, action, payload)
-	})
+	}, notifyGameTurn)
 }
 
 func handleGridGamesActive(w http.ResponseWriter, r *http.Request) {
@@ -185,6 +185,7 @@ func handleGridGameByID(w http.ResponseWriter, r *http.Request) {
 func registerGridGameRoutes() {
 	http.HandleFunc("/api/games/grid/active", handleGridGamesActive)
 	http.HandleFunc("/api/games/grid/stats", handleGridGameStats)
+	http.HandleFunc("/api/games/notifications", handleGameNotificationPrefs)
 	http.HandleFunc("/api/games/grid", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/games/grid" || r.URL.Path == "/api/games/grid/" {
 			handleGridGamesCreate(w, r)

@@ -11,18 +11,24 @@ import (
 
 type BroadcastFunc func(relationshipID, action string, payload map[string]any)
 
+// NotifyTurnFunc pushes an "it's your turn" alert. Injected because the push
+// helpers live in package main, which this package cannot import.
+type NotifyTurnFunc func(relationshipID, gameID, gameType, actorID, recipientID string)
+
 type Manager struct {
-	mu        sync.Mutex
-	rooms     map[string]map[*websocket.Conn]string // gameId -> conn -> userId
-	db        *sql.DB
-	broadcast BroadcastFunc
+	mu         sync.Mutex
+	rooms      map[string]map[*websocket.Conn]string // gameId -> conn -> userId
+	db         *sql.DB
+	broadcast  BroadcastFunc
+	notifyTurn NotifyTurnFunc
 }
 
-func NewManager(db *sql.DB, broadcast BroadcastFunc) *Manager {
+func NewManager(db *sql.DB, broadcast BroadcastFunc, notifyTurn NotifyTurnFunc) *Manager {
 	return &Manager{
-		rooms:     make(map[string]map[*websocket.Conn]string),
-		db:        db,
-		broadcast: broadcast,
+		rooms:      make(map[string]map[*websocket.Conn]string),
+		db:         db,
+		broadcast:  broadcast,
+		notifyTurn: notifyTurn,
 	}
 }
 
@@ -177,6 +183,11 @@ func (m *Manager) HandleMove(relationshipID, gameID, userID string, move json.Ra
 		return err
 	}
 	m.BroadcastGameState(relationshipID, gameID, userID)
+	// nextTurn already accounts for engines that let a player move again
+	// (Dots & Boxes on a closed box), so only alert on a real handover.
+	if newStatus == "active" && nextTurn != nil && *nextTurn != userID && m.notifyTurn != nil {
+		m.notifyTurn(relationshipID, gameID, gameType.String, userID, *nextTurn)
+	}
 	if newStatus == "finished" {
 		if playerO.Valid && playerO.String != "" {
 			m.recordResult(relationshipID, gameType.String, playerX.String, playerO.String, winnerUserID, draw)

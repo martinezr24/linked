@@ -639,6 +639,53 @@ export function EnvelopeIcon({ size = 24, color }: IconProps) {
   );
 }
 
+export function BellIcon({ size = 24, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox={V} fill="none">
+      <Path
+        d="M6.5 10a5.5 5.5 0 0 1 11 0c0 3.2.7 5 1.5 6h-14c.8-1 1.5-2.8 1.5-6Z"
+        stroke={color}
+        strokeWidth={SW}
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M10 19a2 2 0 0 0 4 0"
+        stroke={color}
+        strokeWidth={SW}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
+export function BellOffIcon({ size = 24, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox={V} fill="none">
+      <Path
+        d="M6.5 10a5.5 5.5 0 0 1 11 0c0 3.2.7 5 1.5 6h-14c.8-1 1.5-2.8 1.5-6Z"
+        stroke={color}
+        strokeWidth={SW}
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M10 19a2 2 0 0 0 4 0"
+        stroke={color}
+        strokeWidth={SW}
+        strokeLinecap="round"
+      />
+      <Line
+        x1={4}
+        y1={4}
+        x2={20}
+        y2={20}
+        stroke={color}
+        strokeWidth={SW}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
 export function DiceIcon({ size = 24, color }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox={V} fill="none">

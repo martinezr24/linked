@@ -12,6 +12,7 @@ import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { ScreenBackground } from "@/components/ui/ScreenBackground";
 import { ChevronLeftIcon } from "@/components/ui/icons";
 import { GameResultOverlay } from "@/components/games/GameResultOverlay";
+import { TurnAlertsToggle } from "@/components/games/TurnAlertsToggle";
 import { getGameMeta } from "@/games/catalog";
 import { gameIdentity, GAME_YOU_COLOR, GAME_OPPONENT_COLOR } from "@/games/playerIdentity";
 import "@/games/register";
@@ -90,7 +91,9 @@ export function GameScreen({ gameType }: Props) {
           <ChevronLeftIcon size={30} color={theme.colors.text.primary} />
         </Pressable>
         <AppMark size={28} />
-        <View style={styles.topRight} />
+        <View style={styles.topRight}>
+          <TurnAlertsToggle gameType={gameType} />
+        </View>
       </View>
       <AppText variant="h1" style={styles.title}>
         {meta?.title ?? "Game"}

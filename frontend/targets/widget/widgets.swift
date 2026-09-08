@@ -332,6 +332,37 @@ private func svgPath(_ d: String) -> Path {
     return path
 }
 
+/// Axis-aligned bounds of all M/L points in the stroke paths.
+private func strokePointsBounds(_ strokes: [WidgetStroke]) -> CGRect? {
+    var minX = Double.infinity
+    var minY = Double.infinity
+    var maxX = -Double.infinity
+    var maxY = -Double.infinity
+    var found = false
+    for stroke in strokes {
+        let tokens = stroke.path.split(whereSeparator: { $0 == " " || $0 == "," }).map(String.init)
+        var i = 0
+        while i < tokens.count {
+            let t = tokens[i]
+            if t == "M" || t == "m" || t == "L" || t == "l" {
+                guard i + 2 < tokens.count,
+                      let x = Double(tokens[i + 1]),
+                      let y = Double(tokens[i + 2]) else { break }
+                minX = min(minX, x)
+                minY = min(minY, y)
+                maxX = max(maxX, x)
+                maxY = max(maxY, y)
+                found = true
+                i += 3
+            } else {
+                i += 1
+            }
+        }
+    }
+    guard found else { return nil }
+    return CGRect(x: minX, y: minY, width: max(maxX - minX, 1), height: max(maxY - minY, 1))
+}
+
 // MARK: - Shared chrome
 
 private let widgetContentPadding: CGFloat = 14
@@ -343,6 +374,13 @@ private extension View {
             .containerBackground(canvas, for: .widget)
             // Device-only: without this, WidgetKit often leaves entry views redacted
             // (grey bars) while Simulator looks fine.
+            .unredacted()
+    }
+
+    /// Edge-to-edge chrome for full-bleed content (e.g. Drawings).
+    func orbitWidgetChromeEdgeToEdge() -> some View {
+        self
+            .containerBackground(canvas, for: .widget)
             .unredacted()
     }
 }
@@ -577,14 +615,33 @@ struct DailyPhotoWidget: Widget {
 
 private struct DrawingCanvasView: View {
     let drawing: WidgetDrawing
+    /// Inset so stroke caps aren’t clipped at the system rounded corners.
+    private let fitPadding: CGFloat = 10
+
     var body: some View {
-        let w = max(drawing.width, 1)
-        let h = max(drawing.height, 1)
+        let fullW = max(drawing.width, 1)
+        let fullH = max(drawing.height, 1)
+        let maxStroke = drawing.strokes.map(\.width).max() ?? 4
+        let pad = max(maxStroke / 2, 2)
+        let contentRect: CGRect = {
+            if var box = strokePointsBounds(drawing.strokes) {
+                box = box.insetBy(dx: -pad, dy: -pad)
+                return box
+            }
+            return CGRect(x: 0, y: 0, width: fullW, height: fullH)
+        }()
+
         Canvas { ctx, size in
-            let scale = min(size.width / w, size.height / h)
-            let dx = (size.width - w * scale) / 2
-            let dy = (size.height - h * scale) / 2
-            var t = CGAffineTransform(translationX: dx, y: dy).scaledBy(x: scale, y: scale)
+            let avail = CGSize(
+                width: max(size.width - fitPadding * 2, 1),
+                height: max(size.height - fitPadding * 2, 1)
+            )
+            let scale = min(avail.width / contentRect.width, avail.height / contentRect.height)
+            let drawnW = contentRect.width * scale
+            let drawnH = contentRect.height * scale
+            let dx = fitPadding + (avail.width - drawnW) / 2 - contentRect.minX * scale
+            let dy = fitPadding + (avail.height - drawnH) / 2 - contentRect.minY * scale
+            let t = CGAffineTransform(translationX: dx, y: dy).scaledBy(x: scale, y: scale)
             for stroke in drawing.strokes {
                 var p = svgPath(stroke.path)
                 p = p.applying(t)
@@ -595,6 +652,7 @@ private struct DrawingCanvasView: View {
                 )
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(colorFromHex(drawing.background))
     }
 }
@@ -604,7 +662,7 @@ private struct DrawingView: View {
     var body: some View {
         if let drawing = summary.latestDrawing, !drawing.strokes.isEmpty {
             DrawingCanvasView(drawing: drawing)
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 Image(systemName: "pencil.tip")
@@ -618,6 +676,7 @@ private struct DrawingView: View {
                     .font(.system(size: 12, weight: .medium))
                     .foregroundColor(textSecondary)
             }
+            .padding(widgetContentPadding)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
     }
@@ -628,7 +687,7 @@ struct DrawingWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: Provider()) { entry in
             DrawingView(summary: entry.summary)
-                .orbitWidgetChrome()
+                .orbitWidgetChromeEdgeToEdge()
         }
         .configurationDisplayName("Drawings")
         .description("Your latest shared drawing.")
@@ -944,6 +1003,93 @@ private func projectCoordinate(
     return CGPoint(x: x, y: y)
 }
 
+/// Stable pseudo-random in 0...1. WidgetKit re-renders on every timeline refresh,
+/// so `Double.random` would make the star field jump around.
+private func seededUnit(_ i: Int, _ salt: Int) -> Double {
+    var h = UInt64(bitPattern: Int64(i &* 73_856_093 ^ salt &* 19_349_663))
+    h ^= h >> 33
+    h = h &* 0xff51_afd7_ed55_8ccd
+    h ^= h >> 33
+    h = h &* 0xc4ce_b9fe_1a85_ec53
+    h ^= h >> 33
+    return Double(h % 100_000) / 100_000
+}
+
+/// Night-sky map plate: plum-to-black gradient, dotted lat/long grid, star specks,
+/// and an optional accent bloom under the arc.
+private struct NightMapBackground: View {
+    var intensity: Double = 1
+    var glowCenter: UnitPoint? = nil
+
+    private let gridSpacing: CGFloat = 16
+    private let starCount = 22
+
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                colors: [
+                    Color(red: 0.105, green: 0.082, blue: 0.125),
+                    Color(red: 0.055, green: 0.048, blue: 0.070),
+                    Color(red: 0.030, green: 0.027, blue: 0.038),
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+
+            if let glowCenter {
+                RadialGradient(
+                    colors: [accent.opacity(0.11 * intensity), .clear],
+                    center: glowCenter,
+                    startRadius: 0,
+                    endRadius: 130
+                )
+            }
+
+            Canvas { ctx, size in
+                let cx = size.width / 2
+                let cy = size.height / 2
+                let maxDist = max(hypot(cx, cy), 1)
+
+                var col = gridSpacing / 2
+                while col < size.width {
+                    var row = gridSpacing / 2
+                    while row < size.height {
+                        // Fade the grid toward the edges so it reads as a plate, not a texture.
+                        let fade = 1 - min(hypot(col - cx, row - cy) / maxDist, 1)
+                        let alpha = 0.26 * intensity * (0.4 + 0.6 * Double(fade))
+                        if alpha > 0.012 {
+                            let dot = Path(
+                                ellipseIn: CGRect(x: col - 0.7, y: row - 0.7, width: 1.4, height: 1.4)
+                            )
+                            ctx.fill(dot, with: .color(textSecondary.opacity(alpha)))
+                        }
+                        row += gridSpacing
+                    }
+                    col += gridSpacing
+                }
+
+                for i in 0..<starCount {
+                    let x = CGFloat(seededUnit(i, 1)) * size.width
+                    let y = CGFloat(seededUnit(i, 2)) * size.height
+                    let r = 0.5 + CGFloat(seededUnit(i, 3)) * 1.1
+                    let alpha = (0.16 + seededUnit(i, 4) * 0.4) * intensity
+                    let star = Path(
+                        ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)
+                    )
+                    ctx.fill(star, with: .color(textPrimary.opacity(alpha)))
+                }
+            }
+
+            RadialGradient(
+                colors: [.clear, Color.black.opacity(0.45 * intensity)],
+                center: .center,
+                startRadius: 40,
+                endRadius: 210
+            )
+        }
+    }
+}
+
 private struct DistanceArcCanvas: View {
     let me: CLLocationCoordinate2D
     let partner: CLLocationCoordinate2D
@@ -952,11 +1098,17 @@ private struct DistanceArcCanvas: View {
     let myName: String?
     let partnerName: String?
     var avatarSize: CGFloat = 36
+    /// Space reserved at the bottom for overlaid text, so pins never land under it.
+    var bottomInset: CGFloat = 0
 
     var body: some View {
         GeometryReader { geo in
-            let a = projectCoordinate(lat: me.latitude, lon: me.longitude, in: geo.size)
-            let b = projectCoordinate(lat: partner.latitude, lon: partner.longitude, in: geo.size)
+            let plot = CGSize(
+                width: geo.size.width,
+                height: max(geo.size.height - bottomInset, 1)
+            )
+            let a = projectCoordinate(lat: me.latitude, lon: me.longitude, in: plot)
+            let b = projectCoordinate(lat: partner.latitude, lon: partner.longitude, in: plot)
             let mid = CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
             let dx = b.x - a.x
             let dy = b.y - a.y
@@ -964,40 +1116,83 @@ private struct DistanceArcCanvas: View {
             // Control point bowed “up” relative to the chord.
             let nx = -dy / len
             let ny = dx / len
-            let bow = min(geo.size.height * 0.28, len * 0.35)
+            let bow = min(plot.height * 0.28, len * 0.35)
             let control = CGPoint(x: mid.x + nx * bow, y: mid.y + ny * bow)
+            let glow = UnitPoint(
+                x: control.x / max(geo.size.width, 1),
+                y: control.y / max(geo.size.height, 1)
+            )
 
             ZStack {
-                // Soft map-like vignette
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                Color(red: 0.10, green: 0.10, blue: 0.12),
-                                Color(red: 0.06, green: 0.055, blue: 0.07),
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
+                NightMapBackground(glowCenter: glow)
+
+                Canvas { ctx, _ in
+                    var arc = Path()
+                    arc.move(to: a)
+                    arc.addQuadCurve(to: b, control: control)
+
+                    // Blurred pass underneath so the arc looks lit rather than drawn.
+                    ctx.drawLayer { layer in
+                        layer.addFilter(.blur(radius: 7))
+                        layer.stroke(
+                            arc,
+                            with: .color(accent.opacity(0.55)),
+                            style: StrokeStyle(lineWidth: 6, lineCap: .round)
                         )
+                    }
+
+                    ctx.stroke(
+                        arc,
+                        with: .linearGradient(
+                            Gradient(colors: [accent, flame, accent]),
+                            startPoint: a,
+                            endPoint: b
+                        ),
+                        style: StrokeStyle(lineWidth: 2.5, lineCap: .round)
                     )
 
-                Path { path in
-                    path.move(to: a)
-                    path.addQuadCurve(to: b, control: control)
+                    // Midpoint knot with two fading rings.
+                    for (radius, alpha) in [(11.0, 0.14), (7.0, 0.28)] {
+                        let ring = Path(ellipseIn: CGRect(
+                            x: control.x - radius, y: control.y - radius,
+                            width: radius * 2, height: radius * 2
+                        ))
+                        ctx.stroke(ring, with: .color(accent.opacity(alpha)), lineWidth: 1)
+                    }
+                    let knot = Path(ellipseIn: CGRect(
+                        x: control.x - 4, y: control.y - 4, width: 8, height: 8
+                    ))
+                    ctx.fill(knot, with: .color(accent))
                 }
-                .stroke(accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
 
-                // Midpoint knot
-                Circle()
-                    .fill(accent)
-                    .frame(width: 8, height: 8)
-                    .position(control)
-
-                AvatarCircle(image: myAvatar, name: myName, size: avatarSize)
+                AvatarPin(image: myAvatar, name: myName, size: avatarSize)
                     .position(a)
-                AvatarCircle(image: partnerAvatar, name: partnerName, size: avatarSize)
+                AvatarPin(image: partnerAvatar, name: partnerName, size: avatarSize)
                     .position(b)
             }
+        }
+    }
+}
+
+/// Avatar sitting on a soft accent halo so it lifts off the map.
+private struct AvatarPin: View {
+    let image: UIImage?
+    let name: String?
+    var size: CGFloat
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [accent.opacity(0.20), .clear],
+                        center: .center,
+                        startRadius: size * 0.46,
+                        endRadius: size * 0.85
+                    )
+                )
+                .frame(width: size * 1.7, height: size * 1.7)
+            AvatarCircle(image: image, name: name, size: size)
         }
     }
 }
@@ -1006,6 +1201,15 @@ private struct DistanceSmallView: View {
     let entry: OrbitEntry
     var body: some View {
         let s = entry.summary
+        ZStack {
+            NightMapBackground(intensity: 0.7, glowCenter: UnitPoint(x: 0.5, y: 0.28))
+            content(s)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    @ViewBuilder
+    private func content(_ s: OrbitSummary) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             CapsLabel(text: "DISTANCE APART")
             Spacer(minLength: 0)
@@ -1043,6 +1247,7 @@ private struct DistanceSmallView: View {
                     .minimumScaleFactor(0.7)
             }
         }
+        .padding(widgetContentPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 }
@@ -1060,23 +1265,31 @@ private struct DistanceMediumView: View {
                     partnerAvatar: entry.partnerAvatar,
                     myName: s.myName,
                     partnerName: s.partnerName,
-                    avatarSize: 34
+                    avatarSize: 34,
+                    bottomInset: 48
                 )
-                .padding(.bottom, 36)
             } else {
-                VStack(spacing: 8) {
-                    Spacer(minLength: 0)
-                    Image(systemName: "location.slash")
-                        .font(.system(size: 28, weight: .medium))
-                        .foregroundColor(textSecondary)
-                    Text("Share locations in Orbit")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(textSecondary)
-                    Spacer(minLength: 0)
+                ZStack {
+                    NightMapBackground(intensity: 0.85)
+                    VStack(spacing: 8) {
+                        Image(systemName: "location.slash")
+                            .font(.system(size: 28, weight: .medium))
+                            .foregroundColor(textSecondary)
+                        Text("Share locations in Orbit")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundColor(textSecondary)
+                    }
+                    .padding(.bottom, 40)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.bottom, 28)
             }
+
+            LinearGradient(
+                colors: [.clear, Color.black.opacity(0.55), Color.black.opacity(0.82)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(height: 76)
 
             VStack(spacing: 2) {
                 if let miles = s.distanceMiles {
@@ -1112,7 +1325,8 @@ private struct DistanceMediumView: View {
                 }
             }
             .frame(maxWidth: .infinity)
-            .padding(.bottom, 2)
+            .padding(.horizontal, widgetContentPadding)
+            .padding(.bottom, 12)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -1136,7 +1350,7 @@ struct DistanceWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: Provider()) { entry in
             DistanceRoot(entry: entry)
-                .orbitWidgetChrome()
+                .orbitWidgetChromeEdgeToEdge()
         }
         .configurationDisplayName("Distance Apart")
         .description("How far apart you are right now.")

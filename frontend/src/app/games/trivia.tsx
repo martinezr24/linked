@@ -19,6 +19,7 @@ import { ArtifactCard } from "@/components/ui/ArtifactCard";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { ScreenBackground } from "@/components/ui/ScreenBackground";
 import { CheckIcon, ChevronLeftIcon, CloseIcon } from "@/components/ui/icons";
+import { TurnAlertsToggle } from "@/components/games/TurnAlertsToggle";
 import { useRelationship } from "@/context/RelationshipContext";
 import { apiFetch } from "@/utils/api";
 import { showMutationError } from "@/utils/errors";
@@ -168,7 +169,9 @@ export default function TriviaScreen() {
               <ChevronLeftIcon size={30} color={theme.colors.text.primary} />
             </Pressable>
             <AppMark size={28} />
-            <View style={styles.topRight} />
+            <View style={styles.topRight}>
+              <TurnAlertsToggle gameType="trivia" />
+            </View>
           </View>
           <AppText variant="h1" style={styles.title}>
             Trivia

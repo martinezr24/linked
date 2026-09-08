@@ -251,6 +251,29 @@ export async function endGridGame(deviceId: string, gameId: string) {
   return res.json() as Promise<{ ok: boolean }>;
 }
 
+/** Per-game "it's your turn" push toggles, keyed by game type. */
+export type GameNotificationPrefs = Record<string, boolean>;
+
+export async function fetchGameNotificationPrefs(deviceId: string) {
+  const res = await apiFetch("/api/games/notifications", deviceId);
+  if (!res.ok) throw new Error("Failed to load notification settings");
+  return res.json() as Promise<GameNotificationPrefs>;
+}
+
+export async function setGameNotificationPref(
+  deviceId: string,
+  gameType: string,
+  enabled: boolean,
+) {
+  const res = await apiFetch("/api/games/notifications", deviceId, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ gameType, enabled }),
+  });
+  if (!res.ok) throw new Error("Failed to save notification setting");
+  return res.json() as Promise<{ gameType: string; enabled: boolean }>;
+}
+
 export type { PhotoPostResponse };
 
 export async function fetchAsyncNotes(deviceId: string) {

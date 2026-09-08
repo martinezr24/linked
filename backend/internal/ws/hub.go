@@ -49,6 +49,19 @@ func (h *Hub) DistinctUserCount(relationshipID string) int {
 	return len(seen)
 }
 
+// IsUserConnected reports whether the user currently holds a live socket for
+// the relationship, i.e. they have the app open and will see realtime updates.
+func (h *Hub) IsUserConnected(relationshipID, userID string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, client := range h.clients {
+		if client.RelationshipID == relationshipID && client.UserID == userID {
+			return true
+		}
+	}
+	return false
+}
+
 func (h *Hub) BroadcastToRelationship(relationshipID, action string, payload any, exclude *websocket.Conn) {
 	data, err := json.Marshal(map[string]any{"action": action, "payload": payload})
 	if err != nil {
