@@ -9,18 +9,24 @@ import {
   TabHomeIcon,
   TabPlayIcon,
 } from "@/components/ui/TabIcons";
+import { useEntitlement } from "@/context/EntitlementProvider";
 import { useRelationship } from "@/context/RelationshipContext";
 import { colors } from "@/theme/tokens";
 
 export default function TabsLayout() {
   const { isReady, isPaired } = useRelationship();
+  const { isReady: entitlementReady, hasAccess } = useEntitlement();
 
-  if (!isReady) {
+  if (!isReady || !entitlementReady) {
     return null;
   }
 
   if (!isPaired) {
     return <Redirect href="/pair" />;
+  }
+
+  if (!hasAccess) {
+    return <Redirect href={"/paywall" as never} />;
   }
 
   return (

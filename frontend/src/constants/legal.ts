@@ -4,6 +4,10 @@ export function getPrivacyUrl(): string {
   return `${getApiBase()}/privacy`;
 }
 
+export function getTermsUrl(): string {
+  return `${getApiBase()}/terms`;
+}
+
 export function getSupportUrl(): string {
   return `${getApiBase()}/support`;
 }

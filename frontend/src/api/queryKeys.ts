@@ -20,4 +20,5 @@ export const queryKeys = {
   list: (listType: string, eventId?: string) =>
     ["list", listType, eventId ?? ""] as const,
   googleStatus: ["googleStatus"] as const,
+  subscription: ["subscription"] as const,
 };

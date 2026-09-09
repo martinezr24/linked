@@ -376,3 +376,27 @@ export async function fetchGoogleAuthUrl(deviceId: string): Promise<string> {
 export async function disconnectGoogle(deviceId: string): Promise<void> {
   await apiFetch("/api/google/connect", deviceId, { method: "DELETE" });
 }
+
+// ── Subscriptions ─────────────────────────────────────────────────────────────
+
+export type SubscriptionStatus = {
+  entitled: boolean;
+  isTrial: boolean;
+  expiresAt?: string | null;
+  paidByMe: boolean;
+  productId?: string | null;
+};
+
+export async function fetchSubscriptionStatus(deviceId: string) {
+  const res = await apiFetch("/api/subscription/status", deviceId);
+  if (!res.ok) throw new Error("Failed to load subscription status");
+  return res.json() as Promise<SubscriptionStatus>;
+}
+
+export async function syncSubscription(deviceId: string) {
+  const res = await apiFetch("/api/subscription/sync", deviceId, {
+    method: "POST",
+  });
+  if (!res.ok) throw new Error("Failed to sync subscription");
+  return res.json() as Promise<SubscriptionStatus>;
+}

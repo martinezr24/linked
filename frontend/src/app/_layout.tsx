@@ -12,6 +12,7 @@ import { SyncBootstrap } from "@/components/SyncBootstrap";
 import { AnimatedSplash } from "@/components/ui/AnimatedSplash";
 import { QueryProvider } from "@/context/QueryProvider";
 import { RelationshipProvider } from "@/context/RelationshipContext";
+import { EntitlementProvider } from "@/context/EntitlementProvider";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 
 export default function RootLayout() {
@@ -20,36 +21,39 @@ export default function RootLayout() {
       <ThemeProvider>
         <QueryProvider>
           <RelationshipProvider>
-            <SyncBootstrap />
-            <NudgeBanner />
-            <TogetherMoment />
-            <StatusBar style="light" />
-            <Stack screenOptions={{ headerShown: false }}>
-              <Stack.Screen
-                name="streak"
-                options={{ presentation: "modal", headerShown: false }}
-              />
-              <Stack.Screen
-                name="photos/memories"
-                options={{ presentation: "modal", headerShown: false }}
-              />
-              <Stack.Screen
-                name="photos/capture"
-                options={{ presentation: "fullScreenModal", headerShown: false }}
-              />
-              <Stack.Screen name="draw" options={{ headerShown: false }} />
-              <Stack.Screen
-                name="drawings/index"
-                options={{ headerShown: false }}
-              />
-              <Stack.Screen name="distance" options={{ headerShown: false }} />
-              <Stack.Screen
-                name="google-calendar/connected"
-                options={{ headerShown: false, animation: "fade" }}
-              />
-            </Stack>
-            <HeartPulseOverlay />
-            <AnimatedSplash />
+            <EntitlementProvider>
+              <SyncBootstrap />
+              <NudgeBanner />
+              <TogetherMoment />
+              <StatusBar style="light" />
+              <Stack screenOptions={{ headerShown: false }}>
+                <Stack.Screen
+                  name="streak"
+                  options={{ presentation: "modal", headerShown: false }}
+                />
+                <Stack.Screen
+                  name="photos/memories"
+                  options={{ presentation: "modal", headerShown: false }}
+                />
+                <Stack.Screen
+                  name="photos/capture"
+                  options={{ presentation: "fullScreenModal", headerShown: false }}
+                />
+                <Stack.Screen name="draw" options={{ headerShown: false }} />
+                <Stack.Screen
+                  name="drawings/index"
+                  options={{ headerShown: false }}
+                />
+                <Stack.Screen name="distance" options={{ headerShown: false }} />
+                <Stack.Screen
+                  name="google-calendar/connected"
+                  options={{ headerShown: false, animation: "fade" }}
+                />
+                <Stack.Screen name="paywall" options={{ headerShown: false }} />
+              </Stack>
+              <HeartPulseOverlay />
+              <AnimatedSplash />
+            </EntitlementProvider>
           </RelationshipProvider>
         </QueryProvider>
       </ThemeProvider>

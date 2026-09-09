@@ -27,14 +27,14 @@ import { syncMyPresence } from "@/utils/presenceSync";
 import { getWeatherCity, setWeatherCity } from "@/utils/weatherCity";
 import { apiFetch } from "@/utils/api";
 import { AppTextInput } from "@/components/AppTextInput";
-import { getPrivacyUrl, getSupportUrl } from "@/constants/legal";
+import { getPrivacyUrl, getSupportUrl, getTermsUrl } from "@/constants/legal";
 import { showMutationError } from "@/utils/errors";
 import { useTheme } from "@/theme/useTheme";
 
 function confirmUnlink(): Promise<boolean> {
   const title = "Unlink partner?";
   const message =
-    "This will disconnect you from your partner and permanently delete all shared data — shared plans, countdown, goals, and events. This cannot be undone.";
+    "This will disconnect you from your partner and permanently delete all shared data — shared plans, countdown, goals, and events. If either of you pays for Orbit Plus, the subscription stays with the Apple ID that bought it — the other partner loses access. This cannot be undone.";
 
   if (Platform.OS === "web") {
     return Promise.resolve(window.confirm(`${title}\n\n${message}`));
@@ -232,6 +232,11 @@ export default function SettingsDetailScreen() {
               label="Privacy Policy"
               sublabel="How we handle your data"
               onPress={() => void openUrl(getPrivacyUrl())}
+            />
+            <SettingsRow
+              label="Terms of Use"
+              sublabel="Subscriptions and acceptable use"
+              onPress={() => void openUrl(getTermsUrl())}
             />
             <SettingsRow
               label="Support"

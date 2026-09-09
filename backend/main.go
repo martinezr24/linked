@@ -293,6 +293,18 @@ func handleConnections(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if entitlementEnforced() {
+		ok, accessErr := relationshipHasAccess(relationshipID)
+		if accessErr != nil {
+			http.Error(w, "db error", http.StatusInternalServerError)
+			return
+		}
+		if !ok {
+			writePaymentRequired(w)
+			return
+		}
+	}
+
 	user, err := getOrCreateUser(deviceID)
 	if err != nil {
 		http.Error(w, "db error", http.StatusInternalServerError)
@@ -2214,9 +2226,11 @@ func main() {
 	initGameManager()
 	registerFeatureRoutes()
 	registerGridGameRoutes()
+	registerSubscriptionRoutes()
 
 	http.HandleFunc("/health", handlers.Health(db))
 	http.HandleFunc("/privacy", handlePrivacy)
+	http.HandleFunc("/terms", handleTerms)
 	http.HandleFunc("/support", handleSupport)
 	http.HandleFunc("/i/", handlePairInvite)
 	http.HandleFunc("/ws", handleConnections)
@@ -2263,7 +2277,7 @@ func main() {
 	http.HandleFunc("/api/google/connect", handleGoogleDisconnect) // DELETE
 
 	fmt.Println("Linked engine running with persistence on :8080...")
-	log.Fatal(http.ListenAndServe(":8080", nil))
+	log.Fatal(http.ListenAndServe(":8080", requireEntitlement(http.DefaultServeMux)))
 }
 
 func handlePairingGenerate(w http.ResponseWriter, r *http.Request) {
